@@ -299,7 +299,13 @@ function buildGroupOutbounds(groups) {
 
         if (mappedType === 'urltest') {
             outbound.url = group.options?.url || 'http://www.gstatic.com/generate_204';
-            outbound.interval = `${group.options?.interval || 300}s`;
+            const intervalSec = Number(group.options?.interval) || 300;
+            outbound.interval = `${intervalSec}s`;
+            // sing-box 要求 urltest 的 interval <= idle_timeout，否则启动直接 FATAL
+            // （idle_timeout 不写时默认 30m）。Clash 省电化把注入组的 interval 抬到
+            // 3600s 后就踩了这个约束，故 idle_timeout 必须跟随 interval 一起抬：
+            // 取 max(interval, 1800s)，interval 较小时保持默认 30m 的原有行为。
+            outbound.idle_timeout = `${Math.max(intervalSec, 1800)}s`;
         }
 
         // sing-box 的 urltest 出站没有 default 字段（selector 在旧版核心上也没有），
