@@ -387,7 +387,7 @@ function buildRuleSets(rules, options = {}) {
                         ? buildSingboxRuleSetProxyUrl(selfOrigin, pinnedUrl)
                         : pinnedUrl,
                 update_interval: '24h',
-                download_detour: DNS_PROXY_GROUP,
+                http_client: { detour: DNS_PROXY_GROUP },
             };
         });
 
@@ -414,7 +414,7 @@ function buildRuleSets(rules, options = {}) {
                                   `https://raw.githubusercontent.com/SagerNet/sing-geosite/rule-set/geosite-${value}.srs`
                               ),
                     update_interval: '24h',
-                    download_detour: DNS_PROXY_GROUP,
+                    http_client: { detour: DNS_PROXY_GROUP },
                 });
             }
         }
