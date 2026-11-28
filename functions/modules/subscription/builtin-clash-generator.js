@@ -82,6 +82,40 @@ function stripInternalProxyFields(proxies) {
 }
 
 /**
+ * 省电策略（移动端）：自动测速组（url-test / fallback / load-balance）的健康检查
+ * 会经每个节点周期性发请求，间隔太短是 Clash Meta for Android 耗电主因。
+ * 内置组原本有的没写 interval（走 mihomo 默认 300 秒）、有的把参数放在嵌套
+ * options 里（mihomo 只认组顶层字段），这里统一补齐顶层字段：interval 至少
+ * 3600 秒、lazy: true（组未被选中时不测速）、url-test 的 tolerance 至少 100ms。
+ * 已显式写了更大值的保留原值，只抬下限、不压上限。
+ */
+function applyPowerSavingHealthCheck(proxyGroups) {
+    return proxyGroups.map((group) => {
+        const type = String(group.type || '')
+            .trim()
+            .toLowerCase();
+        if (!['url-test', 'fallback', 'load-balance'].includes(type)) {
+            return group;
+        }
+        const nested = group.options || {};
+        const interval = Number(group.interval ?? nested.interval);
+        const next = {
+            ...group,
+            url: group.url || nested.url || 'http://www.gstatic.com/generate_204',
+            interval:
+                Number.isFinite(interval) && interval > 0 ? Math.max(interval, 3600) : 3600,
+            lazy: true,
+        };
+        if (type === 'url-test') {
+            const tolerance = Number(group.tolerance ?? nested.tolerance);
+            next.tolerance =
+                Number.isFinite(tolerance) && tolerance > 0 ? Math.max(tolerance, 100) : 100;
+        }
+        return next;
+    });
+}
+
+/**
  * 为 Mihomo/Meta 生成链式代理节点。
  * 当前 Meta 内核不再支持 relay 策略组语义，应通过 dialer-proxy 让落地节点经由入口节点拨号。
  * @param {Object[]} proxies 原始代理对象（保留内部 metadata）
@@ -182,6 +216,7 @@ export function generateBuiltinClashConfig(nodeList, options = {}) {
         const policyGroupsFactory = POLICY_GROUPS[levelKey] || POLICY_GROUPS.STD;
         let proxyGroups = policyGroupsFactory(proxies, options);
         proxyGroups = pruneProxyGroups(proxyGroups, proxies);
+        proxyGroups = applyPowerSavingHealthCheck(proxyGroups);
 
         // 提取远程 Provider 定义。Hiddify 4.x 的 Clash 转 sing-box 解析对 rule-providers 兼容性较差，
         // 自动识别为 Hiddify 时降级为纯 MATCH 规则，避免导入时报 unable to determine config format。

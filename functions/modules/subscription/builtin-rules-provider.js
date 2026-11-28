@@ -85,7 +85,7 @@ function dnsProxyGroup(proxyNames) {
         type: 'url-test',
         proxies: proxyNames.length > 0 ? proxyNames : ['REJECT'],
         hidden: true,
-        options: { url: 'http://www.gstatic.com/generate_204', interval: 300, tolerance: 50 },
+        options: { url: 'http://www.gstatic.com/generate_204', interval: 3600, tolerance: 100 },
     };
 }
 
@@ -100,14 +100,14 @@ function aiPolicyGroups(proxyNames, regionNames, { relay = false } = {}) {
             type: 'url-test',
             proxies: nodeCandidates,
             hidden: true,
-            options: { url: 'http://www.gstatic.com/generate_204', interval: 300, tolerance: 50 },
+            options: { url: 'http://www.gstatic.com/generate_204', interval: 3600, tolerance: 100 },
         },
         {
             name: AI_FALLBACK_GROUP,
             type: 'fallback',
             proxies: nodeCandidates,
             hidden: true,
-            options: { url: 'http://www.gstatic.com/generate_204', interval: 300, tolerance: 50 },
+            options: { url: 'http://www.gstatic.com/generate_204', interval: 3600, tolerance: 100 },
         },
         { name: '🤖 智能 AI', type: 'select', proxies: candidates },
         ...AI_SERVICE_RULES.map((service) => ({
@@ -211,7 +211,7 @@ function _generateRegionGroups(proxies, options = {}) {
             type: 'url-test',
             proxies: r.tags,
             hidden: true,
-            options: { url: 'http://www.gstatic.com/generate_204', interval: 300, tolerance: 50 },
+            options: { url: 'http://www.gstatic.com/generate_204', interval: 3600, tolerance: 100 },
         });
     });
 

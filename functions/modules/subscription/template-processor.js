@@ -219,8 +219,8 @@ function ensureDnsProxyGroup(model) {
         filters: [],
         options: {
             url: 'http://www.gstatic.com/generate_204',
-            interval: 300,
-            tolerance: 50,
+            interval: 3600,
+            tolerance: 100,
         },
     });
 }
@@ -271,7 +271,7 @@ function ensureAiPolicy(model) {
             type: 'url-test',
             members: nodeCandidates,
             filters: [],
-            options: { url: 'http://www.gstatic.com/generate_204', interval: 300, tolerance: 50 },
+            options: { url: 'http://www.gstatic.com/generate_204', interval: 3600, tolerance: 100 },
         });
         existingNames.add('🤖 AI 自动');
     }
@@ -281,7 +281,7 @@ function ensureAiPolicy(model) {
             type: 'fallback',
             members: nodeCandidates,
             filters: [],
-            options: { url: 'http://www.gstatic.com/generate_204', interval: 300, tolerance: 50 },
+            options: { url: 'http://www.gstatic.com/generate_204', interval: 3600, tolerance: 100 },
         });
         existingNames.add('🤖 AI 故障转移');
     }
@@ -375,8 +375,8 @@ export function applySmartModelOptimizations(model) {
                     members: region.tags,
                     options: {
                         url: 'http://www.gstatic.com/generate_204',
-                        interval: '300',
-                        tolerance: '50',
+                        interval: '3600',
+                        tolerance: '100',
                     },
                 });
             });

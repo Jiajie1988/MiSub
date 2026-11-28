@@ -19,6 +19,35 @@ function mapGroupType(type) {
     return 'select';
 }
 
+// 省电策略（移动端）：自动测速组（url-test / fallback / load-balance）的健康检查
+// 会经每个节点周期性发请求，间隔太短是 Clash Meta for Android 耗电主因。
+// 无论模板作者写了多短的 interval，这里统一兜底：interval 至少 3600 秒、
+// 强制 lazy（组未被选中时不测速）、url-test 的 tolerance 至少 100ms（防抖动频繁切换）。
+// 模板显式写了更大的 interval / tolerance 时保留模板值，只抬下限、不压上限。
+const POWER_SAVING_MIN_INTERVAL = 3600;
+const POWER_SAVING_MIN_TOLERANCE = 100;
+
+function powerSavingGroupOptions(group, mappedType) {
+    const options = { ...(group.options || {}) };
+    if (!['url-test', 'fallback', 'load-balance'].includes(mappedType)) {
+        return options;
+    }
+    const interval = Number(options.interval);
+    options.interval =
+        Number.isFinite(interval) && interval > 0
+            ? Math.max(interval, POWER_SAVING_MIN_INTERVAL)
+            : POWER_SAVING_MIN_INTERVAL;
+    options.lazy = true;
+    if (mappedType === 'url-test') {
+        const tolerance = Number(options.tolerance);
+        options.tolerance =
+            Number.isFinite(tolerance) && tolerance > 0
+                ? Math.max(tolerance, POWER_SAVING_MIN_TOLERANCE)
+                : POWER_SAVING_MIN_TOLERANCE;
+    }
+    return options;
+}
+
 function filterAutoSelectMembers(group) {
     const type = mapGroupType(group.type);
     const members = Array.isArray(group.members) ? group.members.filter(Boolean) : [];
@@ -247,15 +276,16 @@ export function renderClashFromTemplateModel(model) {
                     (Array.isArray(group.filters) && group.filters.length > 0)
             )
             .map((group) => {
+                const mappedType = mapGroupType(group.type);
                 return {
                     name: group.name,
-                    type: mapGroupType(group.type),
+                    type: mappedType,
                     proxies: filterAutoSelectMembers(group),
                     filter:
                         Array.isArray(group.filters) && group.filters.length > 0
                             ? group.filters.join('|')
                             : undefined,
-                    ...group.options,
+                    ...powerSavingGroupOptions(group, mappedType),
                 };
             }),
         'rule-providers': Object.keys(ruleProviders).length > 0 ? ruleProviders : undefined,
