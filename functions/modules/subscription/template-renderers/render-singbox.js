@@ -181,9 +181,8 @@ function buildOutbound(proxy) {
                     public_key: realityOpts['public-key'] || realityOpts.publicKey || '',
                     short_id: realityOpts['short-id'] || realityOpts.shortId || '',
                 };
-                if (realityOpts['spider-x'] || realityOpts.spiderX) {
-                    outbound.tls.reality.spider_x = realityOpts['spider-x'] || realityOpts.spiderX;
-                }
+                // spider_x 是 Xray 专属参数，sing-box 的 Reality 配置不认识该字段，
+                // 严格解码会直接报 unknown field，故 sing-box 输出不携带它。
             }
         }
         return outbound;
@@ -235,6 +234,24 @@ function buildOutbound(proxy) {
         return outbound;
     }
 
+    if (type === 'anytls') {
+        const outbound = {
+            tag,
+            type: 'anytls',
+            server,
+            server_port: serverPort,
+            password: proxy.password,
+            tls: {
+                enabled: true,
+                server_name: proxy.servername ?? proxy.sni ?? server,
+                insecure: proxy['skip-cert-verify'] === true || proxy.skipCertVerify === true,
+            },
+        };
+        if (proxy.alpn)
+            outbound.tls.alpn = Array.isArray(proxy.alpn) ? proxy.alpn : [proxy.alpn];
+        return outbound;
+    }
+
     if (type === 'wireguard') {
         return {
             tag,
@@ -281,9 +298,9 @@ function buildGroupOutbounds(groups) {
             outbound.interval = `${group.options?.interval || 300}s`;
         }
 
-        if (outbound.outbounds.length > 0) {
-            outbound.default = outbound.outbounds[0];
-        }
+        // sing-box 的 urltest 出站没有 default 字段（selector 在旧版核心上也没有），
+        // 严格解码会报 unknown field；且 default 取的本就是首个成员，与 sing-box
+        // 未指定 default 时的行为一致，故这里不再输出该字段。
 
         return outbound;
     });
