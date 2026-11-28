@@ -2,6 +2,10 @@ import { urlsToClashProxies } from '../../../utils/url-to-clash.js';
 import { normalizeUnifiedTemplateModel } from '../template-model.js';
 import { buildSingboxDnsConfig, DNS_PROXY_GROUP, SINGBOX_CN_RULE_SET } from '../safe-dns.js';
 import { getSingboxDnsRuleSet, pinRemoteRuleUrl } from '../builtin-rules-provider.js';
+import {
+    buildSingboxRuleSetProxyUrl,
+    isClashListRuleSetUrl,
+} from '../ruleset-converter.js';
 
 function sanitizeTag(value) {
     return String(value || '').trim() || 'Untitled';
@@ -356,20 +360,36 @@ function detectRuleSetFormat(url) {
     return raw.endsWith('.srs') ? 'binary' : 'source';
 }
 
-function buildRuleSets(rules) {
+function buildRuleSets(rules, options = {}) {
+    // Clash .list 规则集 sing-box 无法直接解析（source 格式只认 JSON），
+    // 统一改写到本站的 /sb-ruleset 转换端点；拿不到本站 origin 时保持原样。
+    let selfOrigin = '';
+    try {
+        selfOrigin = options.managedConfigUrl
+            ? new URL(options.managedConfigUrl).origin
+            : '';
+    } catch {
+        selfOrigin = '';
+    }
     const remoteRuleSets = rules
         .filter(
             (rule) =>
                 String(rule.type || '').toLowerCase() === 'rule-set' && rule.source === 'remote'
         )
-        .map((rule) => ({
-            tag: sanitizeTag(`${rule.policy}_${rule.value}`),
-            type: 'remote',
-            format: detectRuleSetFormat(rule.value),
-            url: pinRemoteRuleUrl(rule.value),
-            update_interval: '24h',
-            download_detour: DNS_PROXY_GROUP,
-        }));
+        .map((rule) => {
+            const pinnedUrl = pinRemoteRuleUrl(rule.value);
+            return {
+                tag: sanitizeTag(`${rule.policy}_${rule.value}`),
+                type: 'remote',
+                format: detectRuleSetFormat(rule.value),
+                url:
+                    selfOrigin && isClashListRuleSetUrl(pinnedUrl)
+                        ? buildSingboxRuleSetProxyUrl(selfOrigin, pinnedUrl)
+                        : pinnedUrl,
+                update_interval: '24h',
+                download_detour: DNS_PROXY_GROUP,
+            };
+        });
 
     const implicitRuleSets = [];
     const seen = new Set();
@@ -420,7 +440,7 @@ export function renderSingboxFromTemplateModel(model, options = {}) {
     );
     const ruleSetObjects = [
         getSingboxDnsRuleSet(),
-        ...buildRuleSets(normalizedModel.rules).filter(
+        ...buildRuleSets(normalizedModel.rules, options).filter(
             (ruleSet) => ruleSet.tag !== SINGBOX_CN_RULE_SET
         ),
     ];

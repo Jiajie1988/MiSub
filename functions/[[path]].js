@@ -27,6 +27,7 @@ import {
     securityHeadersMiddleware,
 } from './middleware/cors.js';
 import { handleDisguiseRequest } from './modules/handlers/disguise-handler.js';
+import { handleSingboxRuleSetRequest } from './modules/subscription/ruleset-converter.js';
 import { createDisguiseResponse } from './modules/disguise-page.js';
 
 // 静态导入核心依赖以优化冷加载
@@ -183,6 +184,9 @@ export async function onRequest(context) {
             if (url.pathname.startsWith('/api/')) {
                 // API 路由
                 return await handleApiRequest(request, env, context);
+            } else if (url.pathname === '/sb-ruleset') {
+                // sing-box 规则集实时转换（Clash .list → sing-box JSON）
+                return await handleSingboxRuleSetRequest(context);
             } else if (isExplicitSubRoute || isCustomTokenRoute) {
                 // MiSub 订阅路由
                 return await handleMisubRequest(context);
