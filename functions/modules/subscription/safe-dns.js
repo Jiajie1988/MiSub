@@ -271,7 +271,11 @@ function parseSingboxResolver(value, tag, detour) {
     const type = parsed.protocol.slice(0, -1);
     const server = parsed.hostname.replace(/^\[|\]$/g, '');
     const serverPort = Number(parsed.port) || (type === 'https' ? 443 : type === 'tls' ? 853 : 53);
-    const result = { tag, type, server, server_port: serverPort, detour };
+    const result = { tag, type, server, server_port: serverPort };
+    // detour 指向空配置的 direct 出站会被 sing-box 在启动 DNS 传输时直接拒绝
+    // （detour to an empty direct outbound makes no sense）；不写 detour 本就是
+    // 直连，语义相同，故直连 DNS 不再携带 detour 字段。
+    if (detour && detour !== 'DIRECT') result.detour = detour;
     if (type === 'https') result.path = parsed.pathname || '/dns-query';
     if (type === 'tls') result.tls = { enabled: true, server_name: server };
     return result;
