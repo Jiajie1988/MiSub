@@ -346,8 +346,11 @@ export function generateBuiltinSingboxConfig(nodeList, options = {}) {
             ...(type === 'urltest'
                 ? {
                       url: 'http://www.gstatic.com/generate_204',
-                      interval: '10m',
-                      tolerance: 50,
+                      // 省电：测速间隔 1h（原 10m 太密）；idle_timeout 必须 >= interval，
+                      // 否则 sing-box 启动 FATAL，且无流量 1h 后停测本身也省电。
+                      interval: '1h',
+                      idle_timeout: '1h',
+                      tolerance: 100,
                   }
                 : {}),
         };

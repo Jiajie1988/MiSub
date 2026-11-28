@@ -299,13 +299,25 @@ function buildGroupOutbounds(groups) {
 
         if (mappedType === 'urltest') {
             outbound.url = group.options?.url || 'http://www.gstatic.com/generate_204';
-            const intervalSec = Number(group.options?.interval) || 300;
+            // 省电策略（移动端，与 Clash 侧 e36fb8e 对齐）：urltest 的周期测速会经
+            // 每个节点发请求，模板常见的 300 秒间隔太密。interval 下限抬到 3600 秒、
+            // tolerance 下限 100ms（防抖动频繁切换）；模板写了更大值则保留，只抬下限。
+            const rawInterval = Number(group.options?.interval);
+            const intervalSec =
+                Number.isFinite(rawInterval) && rawInterval > 0
+                    ? Math.max(rawInterval, 3600)
+                    : 3600;
             outbound.interval = `${intervalSec}s`;
             // sing-box 要求 urltest 的 interval <= idle_timeout，否则启动直接 FATAL
-            // （idle_timeout 不写时默认 30m）。Clash 省电化把注入组的 interval 抬到
-            // 3600s 后就踩了这个约束，故 idle_timeout 必须跟随 interval 一起抬：
-            // 取 max(interval, 1800s)，interval 较小时保持默认 30m 的原有行为。
+            // （idle_timeout 不写时默认 30m，3600s 的 interval 会越界，541fd50 踩过）。
+            // idle_timeout 跟随 interval 取 max(interval, 1800s)：组无流量超过这个
+            // 时长后停止周期测速，有流量再恢复，本身也是省电机制。
             outbound.idle_timeout = `${Math.max(intervalSec, 1800)}s`;
+            const rawTolerance = Number(group.options?.tolerance);
+            outbound.tolerance =
+                Number.isFinite(rawTolerance) && rawTolerance > 0
+                    ? Math.max(rawTolerance, 100)
+                    : 100;
         }
 
         // sing-box 的 urltest 出站没有 default 字段（selector 在旧版核心上也没有），
