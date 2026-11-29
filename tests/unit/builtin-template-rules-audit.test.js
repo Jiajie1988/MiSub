@@ -198,7 +198,7 @@ describe('Builtin template rule audit', () => {
             type: 'remote',
             format: 'binary',
             url: 'https://cdn.jsdelivr.net/gh/SagerNet/sing-geosite@0adeef8a3b9201292f6786ef4de81bcc02e971eb/geosite-category-ads-all.srs',
-            download_detour: DNS_PROXY_GROUP,
+            http_client: { detour: DNS_PROXY_GROUP },
         });
     });
 
